@@ -1,0 +1,109 @@
+---
+interface Props {
+  name: "overview" | "sft" | "dpo" | "ppo" | "grpo" | "dapo" | "gspo";
+  alt: string;
+  caption: string;
+}
+
+const { name, alt, caption } = Astro.props;
+const path = `/images/writing/llm-post-training-guide/${name}`;
+const title = name === "overview" ? "后训练路线总览" : name.toUpperCase();
+const height = { overview: 392, sft: 362, dpo: 370, ppo: 388, grpo: 402, dapo: 409, gspo: 402 }[name];
+const loading = name === "overview" ? "eager" : "lazy";
+---
+
+<figure class="training-figure">
+  <div class="diagram-scroll" role="region" aria-label={title + "图解"} tabindex="0">
+    <img class="light" src={`${path}.svg`} {alt} width="680" {height} {loading} decoding="async" />
+    <img class="dark" src={`${path}-dark.svg`} {alt} width="680" {height} loading="lazy" decoding="async" />
+  </div>
+  <figcaption>
+    <span>{caption}</span>
+    <div class="figure-links">
+      <span class="scroll-hint">可横滑</span>
+      <a class="light" href={`${path}.svg`} aria-label={`查看${title}大图`}>查看大图</a>
+      <a class="dark" href={`${path}-dark.svg`} aria-label={`查看${title}大图`}>查看大图</a>
+      <a href={`${path}.excalidraw`} download aria-label={`下载${title}的 Excalidraw 源图`}>下载源图</a>
+    </div>
+  </figcaption>
+</figure>
+
+<style>
+  .training-figure {
+    margin-block: 1.9rem 2.15rem;
+  }
+
+  .diagram-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .diagram-scroll:focus-visible {
+    outline: 2px solid var(--text-muted);
+    outline-offset: 2px;
+  }
+
+  .training-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .scroll-hint {
+    display: none;
+  }
+
+  @media (max-width: 37rem) {
+    .training-figure img {
+      min-width: 34rem;
+    }
+
+    .figure-links .scroll-hint {
+      display: inline;
+    }
+  }
+
+  .training-figure .dark,
+  :global(:root[data-theme="dark"]) .light {
+    display: none;
+  }
+
+  :global(:root[data-theme="dark"]) img.dark {
+    display: block;
+  }
+
+  :global(:root[data-theme="dark"]) a.dark {
+    display: inline;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.45rem 1rem;
+    margin-top: 0.6rem;
+    padding-inline: 0.125rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  figcaption > span {
+    flex: 1 1 22rem;
+  }
+
+  .figure-links {
+    display: flex;
+    gap: 1rem;
+  }
+
+  figcaption a {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+</style>

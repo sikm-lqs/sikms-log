@@ -1,0 +1,448 @@
+---
+title: "大模型后训练：从 SFT 到 GSPO，训练信号到底怎么走？"
+routeSlug: "llm-post-training-guide"
+summary: "沿着一个最小工具调用任务，从标签遮罩推到偏好损失，再拆开 PPO、GRPO、DAPO 和 GSPO 的采样、优势与裁剪。"
+publishedAt: "2026-11-27"
+tags:
+  - LLM
+  - 后训练
+  - 强化学习
+lang: "zh-CN"
+translationKey: "llm-post-training-guide"
+draft: false
+---
+
+import TrainingDiagram from "../../../components/content/TrainingDiagram.astro";
+
+给模型一道题：「17 加 25，用工具算。」它可能直接回答 `42`，也可能真的发出 `add(a=17, b=25)` 的调用，还可能写出一个像工具调用、却连 JSON 都解析不了的字符串。想把第三种行为改掉，最直接的做法是给一条正确示范；如果手头有两条现成回复，也可以只标哪条更好；如果有能跑的校验器，还可以让模型自己试，再给它刚生成的回复打分。
+
+同一道题，换的是**反馈从哪里来，以及它怎么变成梯度**。本文以 Post-Training-GuideBook 里的六个 Python 教学脚本为底稿，用同一个例子把这两件事追到底。数字例子用于算清机制，不是训练实测。
+
+<TrainingDiagram
+  name="overview"
+  alt="上方是 2022 至 2025 年的论文时间轴。下方从 SFT 分出离线 DPO 和在线 PPO；GRPO 用同题回复替代价值头，DAPO 和 GSPO 再分别改变采样与裁剪方式。"
+  caption="2022 年是 InstructGPT 把 SFT 和 PPO 用进对齐流程的时间，不是 PPO 的发表年份。下方箭头表示方法承接；项目里的五个后续脚本都能直接从 SFT 权重起跑。"
+/>
+
+## 先对齐：概率、位置与三份策略
+
+把对话模板、历史消息和最后的 assistant 角色前缀合称为 $x$。模型生成的回复记为 $y=(a_1,\ldots,a_T)$，$s_t=(x,a_{<t})$ 是生成第 $t$ 个 token 之前的上下文。每一步用 softmax 给词表中的下一个 token 分配概率；整条回复的概率由这些条件概率相乘得到：
+
+$$
+\begin{aligned}
+\pi_\theta(y\mid x)&=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),\\
+\log\pi_\theta(y\mid x)&=\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
+\end{aligned}
+$$
+
+这里的 $T$ 只数实际监督或采到的回复动作。对于在线脚本，采到了 `END` 就把它算作最后一个动作；若触及长度上限而没采到，就不能事后补个 `END` 当作模型做出的决定。右侧 padding 永远不计入损失。GuideBook 为了让这一层看得见，用 UTF-8 字节加角色、工具和结束标记做词表，而不是调用大模型 tokenizer。
+
+| 记号 | 更新频率 | 作用 |
+| --- | --- | --- |
+| $\pi_\theta$，当前策略 | 优化器每步更新 | 重算训练样本上已知 token 的概率 |
+| $\pi_{\rm old}$，采样策略 | 每批 rollout 刷新 | 固定该批动作当时的 log-prob，供新旧概率比使用 |
+| $\pi_{\rm ref}$，参考策略 | 用到它时通常全程冻结 | 在 DPO 中定义相对偏好；在 PPO、GRPO 中锚定策略漂移 |
+
+`old` 不一定是常驻的模型副本。GuideBook 在每轮采样时已经把旧 log-prob 存下来了；之后即使 actor 又更新了几次，分母也不跟着动。反过来，`ref` 即便跟第一轮的 `old` 都来自 SFT，从下一轮起也不再是同一回事。
+
+在线方法里的奖励 $R$ 是一条回复拿到的分，优势 $A$ 则问「和这个基线相比，它好多少？」下面用 $J$ 表示要最大化的目标。写强化学习损失时，代码里的 `loss` 取相反数，再加相应的惩罚项。
+
+## SFT · 让模型先学会怎么答
+
+SFT（Supervised Fine-Tuning，监督微调）手上有示范。工具描述、用户问句，以及多轮对话里的工具返回，都能当作上下文；真正要模型学着生成的是 assistant 的文字、工具调用和结束标记。只把示范对话喂进去，却忘记屏蔽用户和工具消息，模型就会同时被要求模仿其他角色。
+
+### 为什么输入和标签要错开一格
+
+假设一段简化的序列是 `USER | 问句 | ASSISTANT | CALLS | JSON | END`。`ASSISTANT` 由模板提供，不是预测目标，但**它所在位置的 logits** 正好用来预测 `CALLS`。用 `ids[:-1]` 作输入、`labels[1:]` 作标签；先按 token 身份构造遮罩，再一起对齐。`JSON` 在真实脚本里会拆成多个字节 token，一样逐个预测。
+
+<TrainingDiagram
+  name="sft"
+  alt="把对话序列化后，输入和标签错开一格，只对 assistant 输出的目标位置计算交叉熵，更新得到 SFT 权重。"
+  caption="遮罩管的是哪些目标贡献损失，不是哪些上下文能被看见。"
+/>
+
+### 从最大似然到掩码交叉熵
+
+给定一批示范，设 $z_{b,t}$ 是对齐后的第 $b$ 行、第 $t$ 个目标，$m_{b,t}=1$ 表示该目标属于要监督的 assistant 输出。最大化有效位置上的条件似然，等价于最小化负对数似然。把平均的分母也限制在有效位置，得到脚本的目标：
+
+$$
+\mathcal L_{\rm SFT}
+=-\frac{\sum_{b,t}m_{b,t}\log p_\theta(z_{b,t}\mid c_{b,t})}
+        {\sum_{b,t}m_{b,t}},
+$$
+
+其中 $c_{b,t}$ 是该目标之前的完整前缀。对于单个有效位置，若 $u_j$ 是词表项 $j$ 的 logit，则 $-\log p(z)=-u_z+\log\sum_j e^{u_j}$，对 $u_j$ 求导就是 $p(j)-\mathbf 1[j=z]$。也就是说，SFT 明确知道这一格要抬高哪个 logit；其他词只通过 softmax 的归一化受到影响。
+
+这叫 teacher forcing：即使模型这时很可能猜错，计算下一格时看到的也是示范里真正的前缀。推理时不会有人替它纠正前缀，所以训练损失下降与「能独立生成完整调用」是两件事。
+
+```python
+for dialogs in batches(demonstrations):
+    # 用户和工具消息留在输入里，只屏蔽它们的标签。
+    ids, labels = format_chat(dialogs)
+    ids, labels = right_pad(ids, labels, pad_label=-100)
+    # 当前位置的 logits 对应下一个 token。
+    inputs, targets = ids[:, :-1], labels[:, 1:]
+    logits = policy(inputs)
+    loss = cross_entropy(logits, targets, ignore_index=-100)
+    update(policy, loss)
+save(policy, "sft.pt")
+```
+
+**读代码：** `sft.py` 的 `format_chat`、`collate_fn` 和 `main`。先打印一条样本错位后的目标，再做一次自由生成，确认调用里工具名、参数和停止位置都正确。工程上的 SFT 通常接着预训练权重训；本项目的小 GPT 从随机初始化开始，只用来复现监督目标和数据流。[InstructGPT §3.2](https://arxiv.org/abs/2203.02155) 可对照真实流水线中的 SFT 阶段。
+
+## DPO · 拉开的是相对偏好，不是单独抬高 chosen
+
+假设同一个 $x$ 已经有两份回复：$y^+$ 确实调用了工具，$y^-$ 只口头声称调用过，标注员选择前者。DPO（Direct Preference Optimization，直接偏好优化）不需要这轮模型现场生成，也不用先训练奖励模型。它问的是：**相对于旧的参考口味，现在的策略有没有更偏向 $y^+$？**
+
+<TrainingDiagram
+  name="dpo"
+  alt="固定偏好对分别用当前策略和冻结参考计算候选回复的整段 log-prob，比较四个分数形成相对 margin，只更新当前策略。"
+  caption="同一对回复要打四次分；真正送入 sigmoid 的是两个差值之差。"
+/>
+
+### 把奖励从偏好模型里消掉
+
+KL 在这里衡量两个回复分布的差异：$D_{\rm KL}(p\Vert q)=\mathbb E_{y\sim p}[\log p(y)-\log q(y)]$。交换 $p$ 和 $q$ 一般会改变结果。固定 $x$，以 $\pi_{\rm ref}$ 为参考，最大化期望奖励减 KL，$\beta>0$。在参考分布的支持集上，记 $Z(x)=\sum_y\pi_{\rm ref}(y\mid x)e^{r(x,y)/\beta}$，并定义 $\pi^*(y\mid x)=\pi_{\rm ref}(y\mid x)e^{r(x,y)/\beta}/Z(x)$。把 $\log\pi^*$ 展开，得到：
+
+$$
+\begin{aligned}
+J_x(\pi)
+&=\mathbb E_{y\sim\pi}[r(x,y)]-\beta D_{\rm KL}(\pi\Vert\pi_{\rm ref})\\
+&=\beta\log Z(x)-\beta D_{\rm KL}(\pi\Vert\pi^*).
+\end{aligned}
+$$
+
+因此最优策略是 $\pi^*$，并可反解出奖励的等价表达 $r(x,y)=\beta\log(\pi^*(y\mid x)/\pi_{\rm ref}(y\mid x))+\beta\log Z(x)$。在 Bradley–Terry 偏好模型里，$P(y^+\succ y^-\mid x)=\sigma(r(x,y^+)-r(x,y^-))$，其中 $\sigma(z)=1/(1+e^{-z})$。两份回复来自同一 $x$，所以 $\log Z(x)$ 正好抵消。用当前策略参数化这份隐式奖励，偏好对的负对数似然就是：
+
+$$
+\begin{aligned}
+d_\theta(y)&=\log\pi_\theta(y\mid x)-\log\pi_{\rm ref}(y\mid x),\\
+z&=\beta\,[d_\theta(y^+)-d_\theta(y^-)],\\
+\mathcal L_{\rm DPO}&=-\mathbb E_{(x,y^+,y^-)}\log\sigma(z).
+\end{aligned}
+$$
+
+这不是把两个候选各做一遍 SFT。单样本对 $z$ 的导数为 $\sigma(z)-1$，参考分数又是常量，因此梯度下降的方向由 $\nabla\log\pi_\theta(y^+)-\nabla\log\pi_\theta(y^-)$ 决定，并按 $\beta\,\sigma(-z)$ 缩放。已经分得很开的样本权重小，顺序搞反的样本权重大。看日志时，别把 margin 变大理解成 chosen 的绝对概率必定上升：例如 $d_\theta(y^+)=-0.2$、$d_\theta(y^-)=-0.7$，两边都低于参考，但相对差仍是 $0.5$。
+
+### 两条候选必须用同一个前缀
+
+GuideBook 以 `[chosen 的 B 行, rejected 的 B 行]` 拼成一个 batch。历史里可能有 assistant 消息和过往工具调用，DPO 会把整段共享前缀的标签重新屏蔽，只加总当前候选的有效 log-prob。标准 DPO 用的是序列 log-prob 的**和**；除以长度虽然实现容易，却在替换目标。另一个实用自检：如果初始策略和参考完全相同，每对的 $z$ 应近似为 0，损失约为 $\log 2$。
+
+```python
+policy = load("sft.pt")
+reference = frozen_copy(policy)
+for x, chosen, rejected in batches(preference_pairs):
+    # 共享的历史消息不计分，只累加当前候选回复。
+    rows, reply_mask = collate_pairs(x, chosen, rejected)
+    current = sum_logp(policy, rows, mask=reply_mask)
+    baseline = no_grad(sum_logp, reference, rows, mask=reply_mask)
+    # 先各自减掉参考分，再比较两份回复的差。
+    chosen_delta, rejected_delta = split_in_half(current - baseline)
+    z = beta * (chosen_delta - rejected_delta)
+    update(policy, -logsigmoid(z).mean())
+```
+
+**读代码：** `dpo.py` 的 `DPODataset`、`sequence_logps`、`dpo_loss`。上线前看留出偏好集，也看任务结果；训练集上的 margin accuracy 不是自由生成的成功率。推导可对照 [DPO 论文 §4 与附录 A](https://arxiv.org/abs/2305.18290)。
+
+## PPO · 先采一批回复，再用这批回复更新几次
+
+没有人给你现成的两份回复，但有个校验器，能判断调用是否有合法 JSON、工具名和整数参数对不对。那就让模型自己采样。从当前前缀预测分布、抽一个 token、把 token 拼回来，直到结束。这就是 rollout。把语言生成看成一个 MDP，状态是前缀 $s_t$，动作是 token $a_t$，下一状态就是拼上该 token 的前缀。
+
+经典 InstructGPT 路线另外训练奖励模型：收集同题回复的排序，用分数差拟合偏好，然后用这个模型给新回复打分。GuideBook 的 PPO 直接用 `task_reward` 做规则打分；它是「用 PPO 做在线强化学习」，并不等于「训练了一个人类偏好奖励模型」。
+
+<TrainingDiagram
+  name="ppo"
+  alt="采样并缓存旧概率和旧价值，使用任务奖励与参考 KL 构造逐 token 奖励，经 GAE 计算优势和回报，再多次更新 actor 与 critic 后重新采样。"
+  caption="一轮里先固定数据，再更新参数；下轮才刷新轨迹与旧 log-prob。"
+/>
+
+### 终局奖励怎么传回前面的 token
+
+GuideBook 在最后一个有效动作发放任务分数 $R(x,y)$，再对每个采样动作加入参考惩罚。$\beta_{\rm KL}$ 是该惩罚的系数：
+
+$$
+\begin{aligned}
+q_t&=\log\pi_{\rm old}(a_t\mid s_t)-\log\pi_{\rm ref}(a_t\mid s_t),\\
+r_t&=\mathbf 1[t=T]\,R(x,y)-\beta_{\rm KL}\,q_t.
+\end{aligned}
+$$
+
+$q_t$ 是**采样估计**，单个 token 可以是负数。在固定状态 $s_t$ 下按 $\pi_{\rm old}$ 对动作取期望，才是 $D_{\rm KL}(\pi_{\rm old}\Vert\pi_{\rm ref})$。这是锚定 SFT 的长期约束，不是下一节那个「这批轨迹还能用多久」的概率比。
+
+仅把分数交给最后一个 token，不知道前面的「选工具」「写参数」该得到多少信用。PPO 的 critic $V_\phi(s_t)$ 预测从当前前缀往后能拿到的折扣回报。采样时记录旧值 $V_t$；用折扣因子 $\gamma$ 计算一步 TD 残差，再用 Generalized Advantage Estimation（GAE）把后续残差按 $\gamma\lambda$ 衰减地累加：
+
+$$
+\begin{aligned}
+\delta_t &= r_t+\gamma V_{t+1}-V_t,\\
+\hat A_t &=\sum_{k=0}^{T-t}(\gamma\lambda)^k\delta_{t+k}\\
+         &=\delta_t+\gamma\lambda\hat A_{t+1},\\
+\hat V_t&=V_t+\hat A_t.
+\end{aligned}
+$$
+
+在项目的有限长度任务里，正常结束或触及采样上限都算终止，$V_{T+1}=\hat A_{T+1}=0$；若实际任务把截断视为非终止，则需要用截断位置的价值继续 bootstrap。$\lambda=0$ 时只用一步 TD；$\lambda=1$ 时中间的价值项逐项抵消，剩下折扣回报减 $V_t$。例如忽略 KL，取 $r=(0,1)$、$V=(0.3,0.6)$、$\gamma=1$、$\lambda=0.95$：$\delta=(0.3,0.4)$，从后往前算 $\hat A=(0.68,0.4)$。第一个 token 没直接得分，仍有了正优势。
+
+### PPO-Clip 压住的是哪一边
+
+先去掉 KL 和裁剪，只看任务分。若 $J_x=\sum_y\pi_\theta(y\mid x)R(x,y)$，对策略求导时把 $\nabla_\theta\pi_\theta$ 写成 $\pi_\theta\nabla_\theta\log\pi_\theta$，再用序列 log-prob 的展开式：
+
+$$
+\begin{aligned}
+u_t &= \nabla_\theta\log\pi_\theta(a_t\mid s_t),\\
+\nabla_\theta J_x
+&=\mathbb E_\theta\left[R(x,y)\sum_{t=1}^{T}u_t\right].
+\end{aligned}
+$$
+
+这说明整条回复的分数能通过每步的 log-prob 回传。只依赖前缀的基线可以从这个权重里减掉，因为在固定 $s_t$ 下，$\mathbb E[\nabla_\theta\log\pi_\theta(a_t\mid s_t)]=\nabla_\theta\sum_a\pi_\theta(a\mid s_t)=0$。PPO 在实际更新中用上面算出的 GAE 估计量替代这里的原始任务分。
+
+给定旧策略采到的同一个 $(s_t,a_t)$，定义 $\rho_t=\exp(\log\pi_\theta(a_t\mid s_t)-\log\pi_{\rm old}(a_t\mid s_t))$。固定状态并假设旧策略支持覆盖当前策略时，$\mathbb E_{\rm old}[\rho_t f(a_t)]=\mathbb E_\theta[f(a_t)]$：展开求和可见旧概率被约掉。PPO 用这个**动作级**修正构造代理目标，并没有把整条轨迹及前缀分布完整换成新策略。
+
+下面的裁剪记号也用于后面的算法。$\epsilon_\ell$、$\epsilon_h$ 分别决定下、上边界；普通 PPO 令两者等于 $\epsilon$。
+
+$$
+\begin{aligned}
+\bar\rho&=\operatorname{clip}(\rho,1-\epsilon_\ell,1+\epsilon_h),\\
+C(\rho,A)&=\min(\rho A,\bar\rho A).
+\end{aligned}
+$$
+
+若 $A>0$，抬高动作概率本来会提高目标，但是超过 $1+\epsilon_h$ 后代理收益不再增加；若 $A<0$，压低概率本来有利，低于 $1-\epsilon_\ell$ 后不再加分。当变化朝着不利方向时，`min` 仍保留较差的那项。以 $\epsilon=0.2$ 为例，$\rho=1.5,A=2$ 时取 $2.4$ 而非 $3$；同一个 $\rho$ 换成 $A=-2$ 时取 $-3$ 而非 $-2.4$。**这不意味着整个策略的 KL 有硬上限，也不意味着参数更新后每个 ratio 都被限制在区间里。**
+
+下面的 $\langle\cdot\rangle$ 指对有效动作取均值，$H(p)=-\mathbb E_{a\sim p}\log p(a)$ 是策略熵。critic 回归未标准化的 $\hat V_t$；actor 可用批内归一化后的 $\tilde A_t$。额外的熵项可鼓励探索，项目的默认熵系数为 0：
+
+$$
+\begin{aligned}
+\mathcal L_{\rm PPO}
+&= -\langle C(\rho_t,\tilde A_t)\rangle\\
+&\phantom{=}+c_v\left\langle\tfrac12(V_\phi(s_t)-\hat V_t)^2\right\rangle\\
+&\phantom{=}-c_H\langle H(\pi_\theta(\cdot\mid s_t))\rangle .
+\end{aligned}
+$$
+
+```python
+actor, critic = make_actor_critic("sft.pt")
+reference = frozen_copy(actor)
+for prompts in batches(task_prompts):
+    # 按策略分布抽样；旧概率和旧价值在本轮固定。
+    trajectories = rollout(actor, critic, prompts)
+    l_old, V_old = trajectories.logp, trajectories.values
+    rewards = terminal_task_reward(trajectories) - kl_coef * (
+        l_old - reference_logp(reference, trajectories)
+    )
+    # 用原始优势构造价值目标，再为策略更新归一化优势。
+    A, returns = gae(rewards, V_old)
+    A = standardize_on_valid_actions(A)
+    for _ in range(ppo_epochs):
+        # 重放原动作，只重算当前策略的输出。
+        l_now, V_now, entropy = replay(actor, critic, trajectories)
+        rho = exp(l_now - l_old)
+        loss = -mean_valid(clip_objective(rho, A))
+        loss += value_coef * mean_valid(0.5 * (V_now - returns)**2)
+        loss -= entropy_coef * mean_valid(entropy)
+        update(actor_and_critic, loss)
+```
+
+**读代码：** `ppo.py` 的 `rollout`、`gae`、`batch_rollouts`、`ppo_loss`。采样时若加 temperature 或 top-k，概率分母必须仍代表实际的采样分布，不能照抄原始 logits 的 log-prob。排查时分开看任务分、与 reference 的 KL、和旧策略的变化；项目里 PPO 的 `clip_fraction` 统计的是 ratio 越界，不一定是选中裁剪分支。公式见 [PPO §3、§5](https://arxiv.org/abs/1707.06347)、[GAE §3](https://arxiv.org/abs/1506.02438) 和 [InstructGPT §3.2](https://arxiv.org/abs/2203.02155)。
+
+## GRPO · 同一道题的其他回复就是基线
+
+PPO 的价值头要学「看到这个前缀，还能拿多少分」。如果校验器只在整条回复结束时给分，另一种问法是：**让模型在同一道题上答几次，比较哪一次比它自己的平均表现好。** GRPO（Group Relative Policy Optimization，组相对策略优化）用更多采样换掉了这份可训练的 critic。这里说的是 DeepSeekMath 的结果监督版。
+
+<TrainingDiagram
+  name="grpo"
+  alt="针对同一道题采样多条回复，比较组内奖励产生每条回复的优势，把优势广播回有效 token，逐 token 裁剪并加参考 KL，先按回复再跨回复平均。"
+  caption="比较发生在同一道题内部；算出每条回复相对同组的优势以后，才把不同题拼成 batch。"
+/>
+
+### 从组内分数到 token 权重
+
+设同一个 $x$ 采 $G$ 条回复，$R_i$ 是第 $i$ 条的任务分。使用该组自己的均值 $\bar R$ 和总体标准差 $s_R$：
+
+$$
+\begin{aligned}
+\bar R&=\frac1G\sum_i R_i,\\
+s_R&=\sqrt{\frac1G\sum_i(R_i-\bar R)^2},\\
+A_i&=\frac{R_i-\bar R}{s_R+\eta}.
+\end{aligned}
+$$
+
+$\eta>0$ 是数值稳定项。用 `add` 的三份假想回复算一遍：正确调用、结构合法但参数不对、JSON 无效，按脚本规则得分 $(1,0.1,-1)$。均值约 $0.033$，总体标准差约 $0.818$，优势约 $(1.18,0.08,-1.26)$。参数不对的回复也有一点正优势，不是它做对了，而是这组里另一个答得更差。**组内中心化给出相对顺序的信号，并不给出跨题可比的绝对分。** 同组同分时 $A_i$ 全为 0，这批样本不贡献奖励驱动的策略梯度，但独立的 KL 项仍可能产生梯度。
+
+对每条回复，把同一个 $A_i$ 放到它所有有效 token 上。概率比 $\rho_{i,t}$ 仍按 token 算，裁剪也按 token 做；一条答对的回复里，被裁剪的可能只是其中一部分位置。代价是没有 critic 提供前缀级价值，结果监督下也不区分哪一个 token 真正导致答对。
+
+### KL 挪进损失，平均却先按回复做
+
+沿用固定参考，把 $d_{i,t}=\log\pi_{\rm ref}(a_{i,t}\mid s_{i,t})-\log\pi_\theta(a_{i,t}\mid s_{i,t})$，写成非负的 $k_3=e^{d_{i,t}}-1-d_{i,t}$。$e^d\ge 1+d$ 保证逐样本非负。在固定状态、两分布共同支持且动作来自当前策略时，$\mathbb E_\theta[e^d]=1$，$\mathbb E_\theta[-d]=D_{\rm KL}(\pi_\theta\Vert\pi_{\rm ref})$，所以该估计量的期望等于 KL。项目重复使用旧策略轨迹时，它是评估在这些动作上的正则项，不能把多轮重放后的批均值直接称作当前策略的无偏 KL。
+
+对一个 prompt 组，结果监督版 GRPO 的损失可写成：
+
+$$
+\begin{aligned}
+g_{i,t}&=-C(\rho_{i,t},A_i)+\beta k_{3,i,t},\\
+\mathcal L_{\rm GRPO}(x)
+&=\frac1G\sum_{i=1}^{G}
+  \left(\frac1{T_i}\sum_{t=1}^{T_i}g_{i,t}\right).
+\end{aligned}
+$$
+
+每份回复先用自己的有效长度 $T_i$ 作分母，再对回复取平均，最后对 prompt 取平均。两条长度分别为 4 和 16 的回复，各占该组损失的一半，短回复里的单个 token 因此有更高的聚合权重。
+
+```python
+policy = load("sft.pt")
+reference = frozen_copy(policy)
+for prompts in batches(task_prompts):
+    groups = rollout_groups(policy, prompts, replies_per_prompt=G)
+    # 每道题单独算均值和标准差，别把不同题混在一起。
+    A = group_standardize(task_reward(groups))
+    l_old, l_ref = groups.logp, score(reference, groups)
+    for _ in range(grpo_epochs):
+        l_now = score(policy, groups)
+        rho, d = exp(l_now - l_old), l_ref - l_now
+        per_token = -clip_objective(rho, broadcast(A)) + beta * (expm1(d) - d)
+        # 一条回复先取平均，长短回复在批次里权重相同。
+        update(policy, mean_across_replies(mean_per_reply(per_token, groups.mask)))
+```
+
+**读代码：** `grpo.py` 的 `rollout_group`、`group_advantages`、`grpo_loss`。若日志全是零优势，先看同题奖励的分布和生成是否能正常结束，不要先盲调学习率。原式和过程监督的区别见 [DeepSeekMath §4.1](https://arxiv.org/abs/2402.03300)。
+
+## DAPO · 先让 batch 有信号，再决定怎么分
+
+从 GRPO 接着往下想：一条正确调用很难采到，某一轮满是同分组；少数有差别的组里，长回复的每个 token 又被平均得很薄。DAPO（Decoupled Clip and Dynamic Sampling Policy Optimization）没换掉组相对优势，也没把 ratio 改到序列级。它改的是**收哪些组、怎么处理长度、允许概率涨多少，以及最终按什么单位平均**。
+
+<TrainingDiagram
+  name="dapo"
+  alt="同题多采并加入长度惩罚；组内总奖励没有差异则丢弃并补采，凑齐有效组才计算组内优势，用非对称裁剪和全局 token 平均更新。"
+  caption="有区分度的组才进更新批次。教学脚本给补采设了上限：凑不齐就跳过，而不是拿小批次照常更新。"
+/>
+
+### 先说收样本：Soft Overlong Penalty 与 Dynamic Sampling
+
+同样是「没拿满分」，写错参数和写到一半触及上限，原因不同。论文讨论了屏蔽截断样本损失的 Overlong Filtering 和软长度惩罚；GuideBook 实现的是后者的简化版。令 $L$ 为该次生成的最大预算，$C_{\rm len}$ 为缓冲区大小（压到不超过 $L$）。当 $C_{\rm len}>0$ 时：
+
+$$
+\begin{aligned}
+P(T)&=-\operatorname{clip}\left(\frac{T-(L-C_{\rm len})}{C_{\rm len}},0,1\right),\\
+R'_i&=R_i+P(T_i).
+\end{aligned}
+$$
+
+缓冲区为 0 则不加罚。比如 $L=100$、$C_{\rm len}=20$，长度 70、90、100 的惩罚依次是 0、$-0.5$、$-1$。这是加到任务分上，不是替换任务分。实现按长度扣，即使最后一个 token 正好是 `END`；没生成 `END` 又触顶时，任务规则还可能已经判失败。缓冲设太短或扣得太早，会让该写完整的回答开始抢着结束。
+
+Dynamic Sampling 要提高「有相对优势的组」在训练 batch 里的占比。论文按正确率筛掉全对和全错的 prompt 组；项目的任务分允许部分分，加上长度项后又是连续值，所以代码改成 `max(R') - min(R') > 1e-6`。这样会留下因长度不同而产生相对信号的组，即便它们任务正确性相同。代价是多做 rollout，接受的 prompt 分布也不再等于初始抽样分布；通过率太低时，先诊断打分和生成，再考虑调高补采上限。
+
+### 再说更新：Clip-Higher 与全局 token 平均
+
+**Clip-Higher** 解耦上下界。例如脚本把下界设成 $0.8$、上界设成 $1.28$。低概率但正优势的 token 可以在代理目标上继续获益，直到更高的上边界；负优势动作的下边界没变。它旨在减少过早收窄生成分布，不保证熵一定上升。
+
+**Token-Level Policy Gradient Loss** 改了分母。对批次里 $N$ 条有效回复，组内算出的优势仍记为 $A_i$：
+
+$$
+\mathcal L_{\rm DAPO}
+=-\frac{\sum_{i=1}^{N}\sum_{t=1}^{T_i}C(\rho_{i,t},A_i)}
+        {\sum_{i=1}^{N}T_i}.
+$$
+
+拿之前 4 和 16 个 token 的两条回复来比：GRPO 各给一半；这里每个有效 token 的聚合权重都是 $1/20$，两份回复合计变成 $4/20$ 和 $16/20$。这不是「对回复按长度归一化」；恰好是去掉了那一步。项目同论文设置一样不加显式 reference KL，采样时的 `old_logp` 却仍然必须保留。更少的常驻模型不是白赚：策略偏离起点的行为不再有显式参照惩罚。
+
+```python
+policy = load("sft.pt")
+for _ in range(rounds):
+    kept = []
+    for _ in range(max_attempts):
+        group = rollout_group(policy, draw_prompt(), G)
+        group.rewards = task_reward(group) + length_penalty(group)
+        # 筛的是加上长度项以后的总奖励。
+        if max(group.rewards) - min(group.rewards) > 1e-6:
+            kept.append(group)
+        if len(kept) == target_groups:
+            break
+    # 补采耗尽仍凑不齐，就不做这轮更新。
+    if len(kept) < target_groups:
+        continue
+    batch, A = batch_with_group_advantages(kept)
+    for _ in range(dapo_epochs):
+        rho = exp(score(policy, batch) - batch.old_logp)
+        surrogate = clip_objective(rho, broadcast(A), low=0.2, high=0.28)
+        # 所有有效 token 共用一个分母，不先按回复平均。
+        update(policy, -mean_valid_tokens(surrogate, batch.mask))
+```
+
+**读代码：** `dapo.py` 的 `length_penalty`、`collect_groups`、`batch_groups` 和 `dapo_loss`。看保留率、实际更新次数、无 `END` 比例和长度分布；只有奖励均值，分不清是学会了任务还是学会了提前停。四处改动见 [DAPO §3.1–3.4](https://arxiv.org/abs/2503.14476)。
+
+## GSPO · 一整条回复，只裁剪一次
+
+GRPO 和 DAPO 给整份回复打分，却按每个 token 的 ratio 分别裁剪。一条答案可能前半段被裁剪、后半段没有，结果级训练信号就被拆成了不同的权重。GSPO（Group Sequence Policy Optimization，组序列策略优化）仍然同题多采、计算组内优势，但要问的是：**当前策略相对于采样策略，对整份回复的倾向改变了多少？**
+
+<TrainingDiagram
+  name="gspo"
+  alt="同题采样多份回复后并行计算组内优势与每条回复的序列概率比；只对有效 token 的 log ratio 求均值再取指数，每份回复裁剪一次。"
+  caption="同一条回复的所有有效 token 共享一个裁剪决定；求 log-ratio 平均时，padding 和 prompt 都不进分母。"
+/>
+
+### 为什么是 log ratio 的平均，而不是 ratio 的平均
+
+记 $\Delta_{i,t}=\log\pi_\theta(a_{i,t}\mid s_{i,t})-\log\pi_{\rm old}(a_{i,t}\mid s_{i,t})$。把整条回复的似然展开，取长度次方根，得到 $\omega_i$：
+
+$$
+\begin{aligned}
+\log\frac{\pi_\theta(y_i\mid x)}{\pi_{\rm old}(y_i\mid x)}
+&=\sum_{t=1}^{T_i}\Delta_{i,t},\\
+\omega_i
+&=\left[\frac{\pi_\theta(y_i\mid x)}{\pi_{\rm old}(y_i\mid x)}\right]^{1/T_i}\\
+&=\exp\left(\frac1{T_i}\sum_{t=1}^{T_i}\Delta_{i,t}\right).
+\end{aligned}
+$$
+
+它是逐 token ratio 的几何平均，不是算术平均；也不是严格替换整条序列采样分布的原始重要性权重，后者不取长度次方根。比如每步概率比都是 $1.01$，长度 100 的直接乘积约为 $2.70$，而长度归一化后仍是 $1.01$。两个位置的 ratio 为 $1.5$ 与 $2/3$ 时，$\omega_i=1$，即便其中一个 token 单独看已越界；序列级裁剪**不会**保护某个 token 的最大变化。
+
+### 梯度为什么是同一系数乘每个 token
+
+用 `mask` 求各条回复的平均 log ratio，形状从 $[N,T_{\max}]$ 降到 $[N]$。和组内优势相乘后，每条回复裁剪一次，再对回复等权平均。没有饱和时，对单条回复的目标求导：
+
+$$
+\begin{aligned}
+\mathcal L_{\rm GSPO}&=-\frac1N\sum_{i=1}^N C(\omega_i,A_i),\\
+\nabla_\theta(\omega_i A_i)
+&= A_i\,\nabla_\theta\omega_i\\
+&= A_i\omega_i\,\nabla_\theta\log\omega_i,\\
+\nabla_\theta\log\omega_i
+&=\frac1{T_i}\sum_{t=1}^{T_i}
+  \nabla_\theta\log\pi_\theta(a_{i,t}\mid s_{i,t}).
+\end{aligned}
+$$
+
+这里 $A_i$、旧概率和采样轨迹都是固定的。对比 GRPO：在它的未饱和分支，每个 token 前面有自己的 $\rho_{i,t}$；GSPO 把这部分权重换成整条回复共享的 $\omega_i$。一旦代理目标选中饱和的常数分支，该条回复的这项梯度一起归零。论文的 GSPO-token 则允许 token 有自己的优势，但保持共享的数值 ratio 和裁剪边界；GuideBook 没实现这个变体。
+
+```python
+policy = load("sft.pt")
+for prompts in batches(task_prompts):
+    groups = rollout_groups(policy, prompts, replies_per_prompt=G)
+    batch = pack(groups)
+    A = group_standardize(task_reward(groups)).flatten()
+    for _ in range(gspo_epochs):
+        l_now = score(policy, batch)  # 当前 log 概率不能 detach
+        # 只对有效位置求平均 log-ratio，再取指数。
+        delta = where(batch.mask, l_now - batch.old_logp, 0)
+        omega = exp(delta.sum(axis=-1) / batch.mask.sum(axis=-1))
+        # 每条回复只有一个比值，因此只裁一次。
+        loss = -clip_objective(omega, A, low=0.0003, high=0.0004).mean()
+        update(policy, loss)
+```
+
+**读代码：** `gspo.py` 的 `sequence_ratio` 与 `gspo_loss`。脚本的序列裁剪窗口远窄于示例里的 token 窗口，不要把数值直接横向移植。日志 `outside` 统计越界，`clip` 只统计优势方向触发的饱和分支。GSPO 论文分析了长序列和 MoE 下的稳定性；这份小型 GPT 只复现目标，不验证 MoE 结论，也没有继承 DAPO 的动态补采或长度奖励。[GSPO §4.1–4.3](https://arxiv.org/abs/2507.18071)
+
+## 把方法放回同一张表里
+
+| 方法 | 训练时的数据与基线 | 比值 / 梯度聚合 |
+| --- | --- | --- |
+| SFT | 固定示范；指定正确的 assistant 目标 | 无比值；平均有效标签 |
+| DPO | 固定偏好对；冻结参考策略 | 完整候选的 log-prob 差；平均偏好对 |
+| PPO | 在线采样；critic + GAE，另用冻结参考构造 KL 奖励 | token 比值和裁剪；有效动作平均 |
+| GRPO | 同题多采；组内奖励作基线，另有 reference KL | token 比值和裁剪；每条先平均，再平均回复 |
+| DAPO | 同题多采、软长度惩罚、过滤同分组；无显式 reference KL | token 比值、非对称裁剪；全局有效 token 平均 |
+| GSPO | 同题多采、组内优势；本实现无显式 reference KL | 序列几何平均比值；每条回复裁剪一次 |
+
+**回看源码时，不必先跑大实验。** 先固定一道题，打印 SFT 的输入和目标；让 DPO 的当前策略等于参考，确认损失在 $\log 2$ 附近；冻结一批 rollout，在第一次参数更新前检查 PPO、GRPO、DAPO 的有效 token ratio 和 GSPO 的序列 ratio 都在 1 附近；再手工塞入一组同分回复，验证 GRPO 的奖励优势为零、DAPO 会重新采。最后跑一组长度不同的回复，亲眼看看两个聚合分母的差别。
+
+真正要选方案，先看你能稳定提供什么反馈：可示范、可排序、还是可执行校验。再看反馈的粒度和可靠性：是每步都有信号，还是只知道最后答对没答对？选对这两个问题，比先决定用哪个缩写更有用。GuideBook 的脚本值得保留为这套检查的最小实验台，但没有大规模评估、分布式采样或生产奖励管线；不能拿一条小样本的 loss 曲线做方法排名。
