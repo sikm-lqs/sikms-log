@@ -1,0 +1,118 @@
+---
+interface Props {
+  src: string;
+  darkSrc?: string;
+  alt: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+  eager?: boolean;
+}
+
+const {
+  src,
+  darkSrc,
+  alt,
+  caption,
+  width = 680,
+  height,
+  eager = false,
+} = Astro.props;
+
+const resolvedDarkSrc = darkSrc ?? src.replace(/\.svg$/u, "-dark.svg");
+const loading = eager ? "eager" : "lazy";
+---
+
+<figure class="article-diagram">
+  <div class="article-diagram-frame">
+    <img
+      class="diagram-light"
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading={loading}
+      decoding="async"
+    />
+    <img
+      class="diagram-dark"
+      src={resolvedDarkSrc}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
+  {caption && (
+    <figcaption>
+      <span>{caption}</span>
+      <span class="diagram-actions">
+        <a class="diagram-light" href={src} target="_blank" rel="noopener">查看大图</a>
+        <a class="diagram-dark" href={resolvedDarkSrc} target="_blank" rel="noopener">查看大图</a>
+      </span>
+    </figcaption>
+  )}
+</figure>
+
+<style>
+  .article-diagram {
+    margin-block: 1.85rem 2.15rem;
+  }
+
+  .article-diagram-frame {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface-raised);
+  }
+
+  .article-diagram img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .article-diagram .diagram-dark,
+  :global(:root[data-theme="dark"]) .article-diagram .diagram-light {
+    display: none;
+  }
+
+  :global(:root[data-theme="dark"]) .article-diagram img.diagram-dark {
+    display: block;
+  }
+
+  :global(:root[data-theme="dark"]) .article-diagram a.diagram-dark {
+    display: inline;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.45rem 1rem;
+    margin-top: 0.65rem;
+    padding-inline: 0.125rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  figcaption > span:first-child {
+    flex: 1 1 20rem;
+  }
+
+  .diagram-actions {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  figcaption a {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>

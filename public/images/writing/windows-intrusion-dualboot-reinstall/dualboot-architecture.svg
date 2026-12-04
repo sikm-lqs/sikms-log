@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 770" width="680" height="770" role="img" aria-label="双盘分区变化与最终 UEFI / GRUB 引导链路">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#a69781" />
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#c26c59" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#5c8569" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="680" height="770" fill="#f5f0e8" />
+  <text x="28" y="42" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="20" font-weight="700" fill="#1f1a14">双盘分区变化与最终 UEFI / GRUB 引导链路</text>
+  <text x="28" y="66" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13.5" fill="#5c5246">两块 1 TB NVMe（纯 UEFI + GPT）· 铠侠盘原地保留，致态盘清空重装 Win11</text>
+  <line x1="28" y1="82" x2="652" y2="82" stroke="#d4c9b8" stroke-width="1" />
+  <text x="28" y="110" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="12.5" font-weight="700" letter-spacing="0.06em" fill="#827564">01 · 双盘分区结构（重装前 vs 重装后）</text>
+  <rect x="28" y="124" width="624" height="114" rx="10" fill="#fbf8f3" stroke="#d4c9b8" stroke-width="1.2" />
+  <text x="44" y="150" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="14.5" font-weight="700" fill="#1f1a14">铠侠 1 TB NVMe（M.2_2 · Ubuntu 24.04 系统盘）</text>
+  <rect x="546" y="134" width="90" height="22" rx="11" fill="#e4efe7" stroke="#5c8569" stroke-width="1" />
+  <text x="591.0" y="149" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#285235">全程零改动</text>
+  <rect x="44" y="166" width="65" height="36" rx="5" fill="#dfd5c5" stroke="#b8a88f" stroke-width="1" />
+  <text x="76.5" y="181" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" font-weight="700" fill="#1f1a14">swap</text>
+  <text x="76.5" y="195" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="10.5" fill="#5c5246">30.5G</text>
+  <rect x="112" y="166" width="111" height="36" rx="5" fill="#c6d9cc" stroke="#b8a88f" stroke-width="1" />
+  <text x="167.5" y="181" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" font-weight="700" fill="#1f1a14">/</text>
+  <text x="167.5" y="195" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="10.5" fill="#5c5246">111.8G</text>
+  <rect x="226" y="166" width="75" height="36" rx="5" fill="#e8c47a" stroke="#b08b4f" stroke-width="1.8" />
+  <text x="263.5" y="181" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" font-weight="700" fill="#1f1a14">EFI</text>
+  <text x="263.5" y="195" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="10.5" fill="#5c5246">1.0G ★</text>
+  <rect x="304" y="166" width="329" height="36" rx="5" fill="#a8c7b2" stroke="#b8a88f" stroke-width="1" />
+  <text x="468.5" y="181" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" font-weight="700" fill="#1f1a14">/home (ext4)</text>
+  <text x="468.5" y="195" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="10.5" fill="#5c5246">788.2G</text>
+  <text x="44" y="222" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="12" fill="#5c5246">仅 /boot/efi/EFI/ 新增 Microsoft 子目录（已用 38 MB / 4%），Ubuntu 引导与数据完好。</text>
+  <rect x="28" y="252" width="624" height="172" rx="10" fill="#fbf8f3" stroke="#d4c9b8" stroke-width="1.2" />
+  <text x="44" y="278" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="14.5" font-weight="700" fill="#1f1a14">致态 1 TB NVMe（M.2_1 · Windows 系统盘）</text>
+  <rect x="546" y="262" width="90" height="22" rx="11" fill="#f3ebd9" stroke="#b08b4f" stroke-width="1" />
+  <text x="591.0" y="277" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#6b4d1b">清盘重装</text>
+  <text x="44" y="302" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="12" font-weight="600" fill="#8a2f1e">重装前（中毒 Win10）</text>
+  <rect x="44" y="310" width="75" height="32" rx="5" fill="#e8bbb0" stroke="#c26c59" stroke-width="1" stroke-dasharray="3 2" />
+  <text x="81.5" y="324" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">旧 EFI</text>
+  <text x="81.5" y="336" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">50M</text>
+  <rect x="122" y="310" width="143" height="32" rx="5" fill="#e8bbb0" stroke="#c26c59" stroke-width="1" stroke-dasharray="3 2" />
+  <text x="193.5" y="324" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">中毒 C 盘</text>
+  <text x="193.5" y="336" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">99.4G</text>
+  <rect x="268" y="310" width="365" height="32" rx="5" fill="#e3d3c8" stroke="#c26c59" stroke-width="1" stroke-dasharray="3 2" />
+  <text x="450.5" y="324" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">旧 D 盘（残留木马包）</text>
+  <text x="450.5" y="336" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">831.3G</text>
+  <line x1="224" y1="346" x2="224" y2="366" stroke="#a69781" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="236" y="360" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" fill="#827564">diskpart clean → convert gpt（不再建新 EFI）</text>
+  <text x="44" y="364" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="12" font-weight="600" fill="#284359">重装后（干净 Win11）</text>
+  <rect x="44" y="374" width="57" height="34" rx="5" fill="#d0c7b8" stroke="#5f7a92" stroke-width="1" />
+  <text x="72.5" y="389" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">MSR</text>
+  <text x="72.5" y="402" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">16M</text>
+  <rect x="104" y="374" width="155" height="34" rx="5" fill="#b6cde0" stroke="#5f7a92" stroke-width="1" />
+  <text x="181.5" y="389" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">新 Win11 C 盘</text>
+  <text x="181.5" y="402" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">149.1G</text>
+  <rect x="262" y="374" width="71" height="34" rx="5" fill="#d0c7b8" stroke="#5f7a92" stroke-width="1" />
+  <text x="297.5" y="389" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">WinRE</text>
+  <text x="297.5" y="402" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">954M</text>
+  <rect x="336" y="374" width="297" height="34" rx="5" fill="#d4e1ec" stroke="#5f7a92" stroke-width="1" />
+  <text x="484.5" y="389" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#1f1a14">D 盘（NTFS）</text>
+  <text x="484.5" y="402" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="10" fill="#5c5246">781.5G</text>
+  <line x1="28" y1="444" x2="652" y2="444" stroke="#d4c9b8" stroke-width="1" />
+  <text x="28" y="470" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="12.5" font-weight="700" letter-spacing="0.06em" fill="#827564">02 · 最终开机引导链路（竖向流向）</text>
+  <rect x="130" y="486" width="420" height="46" rx="9" fill="#fbf8f3" stroke="#b8a88f" stroke-width="1.3" />
+  <text x="340" y="506" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="14" font-weight="700" fill="#1f1a14">主板 UEFI 固件（CSM 关闭 · 纯 UEFI）</text>
+  <text x="340" y="523" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" fill="#5c5246">BootOrder: 0005 Ubuntu（优先） → 0000 Windows</text>
+  <line x1="340" y1="532" x2="340" y2="554" stroke="#a69781" stroke-width="1.5" marker-end="url(#arrow)" />
+  <rect x="106" y="556" width="468" height="46" rx="9" fill="#f3ebd9" stroke="#b08b4f" stroke-width="1.4" />
+  <text x="340" y="576" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="14" font-weight="700" fill="#6b4d1b">全机唯一 EFI 分区（铠侠盘 /boot/efi · 1.0 GB FAT32）</text>
+  <text x="340" y="593" text-anchor="middle" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11.5" fill="#5c5246">EFI/ubuntu/shimx64.efi  ｜  EFI/Microsoft/Boot/bootmgfw.efi</text>
+  <path d="M 250 602 L 250 626" fill="none" stroke="#a69781" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="240" y="618" text-anchor="end" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" fill="#5c5246">日常开机</text>
+  <rect x="44" y="628" width="412" height="42" rx="9" fill="#fbf8f3" stroke="#b8a88f" stroke-width="1.3" />
+  <text x="250" y="654" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13.5" font-weight="700" fill="#1f1a14">GRUB 2 开机菜单（5 秒倒计时 · os-prober 开启）</text>
+  <path d="M 145 670 L 145 696" fill="none" stroke="#5c8569" stroke-width="1.6" marker-end="url(#arrow-green)" />
+  <text x="137" y="688" text-anchor="end" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11" fill="#285235">默认直进</text>
+  <path d="M 355 670 L 355 696" fill="none" stroke="#a69781" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="363" y="688" text-anchor="start" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11" fill="#5c5246">方向键 ↓</text>
+  <path d="M 520 602 L 560 602 L 560 696" fill="none" stroke="#a69781" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)" />
+  <text x="568" y="652" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" fill="#827564">备选</text>
+  <text x="568" y="668" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="11" fill="#827564">按 F8</text>
+  <rect x="44" y="698" width="206" height="50" rx="9" fill="#e4efe7" stroke="#5c8569" stroke-width="1.4" />
+  <text x="147" y="719" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="14" font-weight="700" fill="#285235">Ubuntu 24.04 LTS</text>
+  <text x="147" y="736" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" fill="#5c5246">铠侠盘 · 默认主力系统</text>
+  <rect x="274" y="698" width="362" height="50" rx="9" fill="#e6edf3" stroke="#5f7a92" stroke-width="1.4" />
+  <text x="455" y="719" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="14" font-weight="700" fill="#284359">Windows 11 专业版</text>
+  <text x="455" y="736" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" fill="#5c5246">致态盘 · 支持 GRUB 链式引导或 F8 直进</text>
+</svg>

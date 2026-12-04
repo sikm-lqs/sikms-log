@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 720" width="680" height="720" role="img" aria-label="潜伏 20 天：从带毒安装包到整盘重装">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#a69781" />
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#c26c59" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#5c8569" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="680" height="720" fill="#f5f0e8" />
+  <text x="28" y="42" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="20" font-weight="700" fill="#1f1a14">潜伏 20 天：从带毒安装包到整盘重装</text>
+  <text x="28" y="66" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13.5" fill="#5c5246">2026-11-12 至 2026-12-02 · 还原一条完整的 Windows 入侵与处置时间线</text>
+  <line x1="28" y1="82" x2="652" y2="82" stroke="#d4c9b8" stroke-width="1" />
+  <line x1="46" y1="130" x2="46" y2="580" stroke="#b8a88f" stroke-width="2" stroke-dasharray="4 4" />
+  <circle cx="46" cy="130" r="9" fill="#f6e7e2" stroke="#c26c59" stroke-width="2" />
+  <circle cx="46" cy="130" r="3.2" fill="#c26c59" />
+  <line x1="55" y1="130" x2="76" y2="130" stroke="#b8a88f" stroke-width="1.2" />
+  <rect x="76" y="104" width="576" height="132" rx="10" fill="#fbf8f3" stroke="#d4c9b8" stroke-width="1.2" />
+  <rect x="76" y="116" width="3.5" height="108" rx="1.75" fill="#c26c59" />
+  <text x="94" y="131" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="12.5" font-weight="600" fill="#827564">11-12 09:24</text>
+  <rect x="566" y="116" width="70" height="22" rx="11" fill="#f6e7e2" stroke="#c26c59" stroke-width="1" />
+  <text x="601.0" y="131" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#8a2f1e">入口植入</text>
+  <text x="94" y="156" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="15.5" font-weight="700" fill="#1f1a14">运行伪装安装包，触发 DLL 侧加载</text>
+  <circle cx="99" cy="176" r="2.2" fill="#827564" />
+  <text x="109" y="180" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">运行第三方下载的 memreduct-setup.zip，触发恶意侧加载 DLL</text>
+  <circle cx="99" cy="197" r="2.2" fill="#827564" />
+  <text x="109" y="201" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">植入 ScreenConnect 远控后门，伪装成 Microsoft Visual C++ 2017 服务</text>
+  <circle cx="99" cy="218" r="2.2" fill="#827564" />
+  <text x="109" y="222" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">挂入 lsass.exe 的 LSA 认证包实现高权限持久化；21 秒后顺手装上正版掩护</text>
+  <circle cx="46" cy="280" r="9" fill="#f3ebd9" stroke="#b08b4f" stroke-width="2" />
+  <circle cx="46" cy="280" r="3.2" fill="#b08b4f" />
+  <line x1="55" y1="280" x2="76" y2="280" stroke="#b8a88f" stroke-width="1.2" />
+  <rect x="76" y="254" width="576" height="132" rx="10" fill="#fbf8f3" stroke="#d4c9b8" stroke-width="1.2" />
+  <rect x="76" y="266" width="3.5" height="108" rx="1.75" fill="#b08b4f" />
+  <text x="94" y="281" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="12.5" font-weight="600" fill="#827564">11-12 ~ 11-14</text>
+  <rect x="566" y="266" width="70" height="22" rx="11" fill="#f3ebd9" stroke="#b08b4f" stroke-width="1" />
+  <text x="601.0" y="281" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#6b4d1b">拆防隐身</text>
+  <text x="94" y="306" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="15.5" font-weight="700" fill="#1f1a14">远程瘫痪系统防护，彻底隐身驻留</text>
+  <circle cx="99" cy="326" r="2.2" fill="#827564" />
+  <text x="109" y="330" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">隐藏全部 14 项托盘、气泡和被控横幅，外联 442[.]fast-ports[.]com:8041</text>
+  <circle cx="99" cy="347" r="2.2" fill="#827564" />
+  <text x="109" y="351" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">推送脚本关停 Defender、UAC、自动更新、LSA 保护与 PowerShell 日志</text>
+  <circle cx="99" cy="368" r="2.2" fill="#827564" />
+  <text x="109" y="372" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">写入全通防火墙规则 WindowsPerf-In/Out，改 hosts 屏蔽 GitHub Release 下载</text>
+  <circle cx="46" cy="430" r="9" fill="#f6e7e2" stroke="#c26c59" stroke-width="2" />
+  <circle cx="46" cy="430" r="3.2" fill="#c26c59" />
+  <line x1="55" y1="430" x2="76" y2="430" stroke="#b8a88f" stroke-width="1.2" />
+  <rect x="76" y="404" width="576" height="132" rx="10" fill="#fbf8f3" stroke="#d4c9b8" stroke-width="1.2" />
+  <rect x="76" y="416" width="3.5" height="108" rx="1.75" fill="#c26c59" />
+  <text x="94" y="431" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="12.5" font-weight="600" fill="#827564">12-02 04:15</text>
+  <rect x="566" y="416" width="70" height="22" rx="11" fill="#f6e7e2" stroke="#c26c59" stroke-width="1" />
+  <text x="601.0" y="431" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#8a2f1e">载荷爆发</text>
+  <text x="94" y="456" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="15.5" font-weight="700" fill="#1f1a14">凌晨投放二阶段木马与挖矿程序</text>
+  <circle cx="99" cy="476" r="2.2" fill="#827564" />
+  <text x="109" y="480" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">在 ProgramData\Microsoft\Windows\ 落盘 3 个隐藏变种（ds2e2 / cdx44 / m12r4.exe）</text>
+  <circle cx="99" cy="497" r="2.2" fill="#827564" />
+  <text x="109" y="501" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">创建 3 个伪装成 Windows Update 的最高权限计划任务</text>
+  <circle cx="99" cy="518" r="2.2" fill="#827564" />
+  <text x="109" y="522" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">投放改名伪装的 SRBMiner 矿机（RuntimeBrokerFC2A.exe）及备份副本 m.dat</text>
+  <circle cx="46" cy="580" r="9" fill="#e4efe7" stroke="#5c8569" stroke-width="2" />
+  <circle cx="46" cy="580" r="3.2" fill="#5c8569" />
+  <line x1="55" y1="580" x2="76" y2="580" stroke="#b8a88f" stroke-width="1.2" />
+  <rect x="76" y="554" width="576" height="132" rx="10" fill="#fbf8f3" stroke="#d4c9b8" stroke-width="1.2" />
+  <rect x="76" y="566" width="3.5" height="108" rx="1.75" fill="#5c8569" />
+  <text x="94" y="581" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, monospace' font-size="12.5" font-weight="600" fill="#827564">12-02 17:00</text>
+  <rect x="566" y="566" width="70" height="22" rx="11" fill="#e4efe7" stroke="#5c8569" stroke-width="1" />
+  <text x="601.0" y="581" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="11.5" font-weight="600" fill="#285235">取证止损</text>
+  <text x="94" y="606" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="15.5" font-weight="700" fill="#1f1a14">发现远控仍在线外联，果断断网并清盘重装</text>
+  <circle cx="99" cy="626" r="2.2" fill="#827564" />
+  <text x="109" y="630" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">只读审计确认 ScreenConnect 正经本机 Clash 隧道保持 Established 外联</text>
+  <circle cx="99" cy="647" r="2.2" fill="#827564" />
+  <text x="109" y="651" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">立刻断网，在干净设备重置全部账号密码、API Key 与订阅 Token 并注销会话</text>
+  <circle cx="99" cy="668" r="2.2" fill="#827564" />
+  <text x="109" y="672" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif' font-size="13" fill="#5c5246">确认另一块盘上的 Ubuntu 100% 干净，决定不原地修补，整盘重装 Windows</text>
+</svg>
