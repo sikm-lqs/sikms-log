@@ -18,7 +18,7 @@ The site is intended to be a durable personal knowledge and work homepage, not a
 - TypeScript with `astro/tsconfigs/strict`
 - Static-first deployment, intended for GitHub + Cloudflare Pages
 
-Production URL: `https://myweb-649.pages.dev/`
+Production URL: `https://sikm-lqs.xyz/` (custom domain, purchased for 1 year only and not permanent); Cloudflare Pages default/fallback URL: `https://myweb-649.pages.dev/`
 
 Do not assume there is a backend, database, auth system, CMS, or upload service. The first version is file-driven and static.
 

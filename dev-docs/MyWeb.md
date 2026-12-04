@@ -69,7 +69,13 @@ Astro + Tailwind CSS 4 + MDX + TypeScript + GitHub + Cloudflare Pages
 
 ## 2.2 线上地址
 
-当前 Cloudflare Pages 生产地址：
+当前自定义域名（仅购买一年，非永久域名）：
+
+```text
+https://sikm-lqs.xyz/
+```
+
+Cloudflare Pages 默认生产地址（长期兜底）：
 
 ```text
 https://myweb-649.pages.dev/
@@ -498,7 +504,8 @@ Framework preset: Astro
 Build command: npm run build
 Output directory: dist
 Production branch: main
-Production URL: https://myweb-649.pages.dev/
+Custom domain (1-year, non-permanent): https://sikm-lqs.xyz/
+Cloudflare Pages default URL: https://myweb-649.pages.dev/
 ```
 
 部署绑定在 Cloudflare Pages 控制台维护；推送 `main` 后检查部署日志和线上文章，不能仅凭 push 成功判断部署成功。

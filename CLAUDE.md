@@ -14,7 +14,7 @@ MyWeb 是一个双语个人网站，用于长期沉淀 Agent / LLM 算法方向�
 - TypeScript，使用 `astro/tsconfigs/strict`
 - 静态优先部署，目标平台为 GitHub + Cloudflare Pages
 
-线上地址：`https://myweb-649.pages.dev/`
+线上地址：`https://sikm-lqs.xyz/`（自定义域名，仅购买一年、非永久），Cloudflare Pages 默认兜底地址：`https://myweb-649.pages.dev/`
 
 第一版不包含数据库、后端 API、登录系统、CMS 或访客上传能力。
 

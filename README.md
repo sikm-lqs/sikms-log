@@ -39,7 +39,13 @@ MyWeb 是 Sikm 的双语个人写作与项目实践站，重点关注 Agent / LL
 
 ## 线上地址
 
-当前 Cloudflare Pages 生产地址：
+当前自定义域名（仅购买一年，非永久域名）：
+
+```text
+https://sikm-lqs.xyz/
+```
+
+Cloudflare Pages 默认生产地址（长期兜底）：
 
 ```text
 https://myweb-649.pages.dev/
